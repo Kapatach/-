@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Литературные игры</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Marck+Script&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.min.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0c0a18;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .background-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+            transition: opacity 0.8s ease-in-out; opacity: 0;
+        }
+        .background-container.visible { opacity: 1; }
+
+        #main-menu-bg {
+             background-color: #0c0a18;
+        }
+        #quiz-bg {
+             background: url('https://www.transparenttextures.com/patterns/old-paper.png'), #d8c9a8;
+        }
+
+        .font-cinzel { font-family: 'Cinzel Decorative', cursive; }
+        .font-marck { font-family: 'Marck Script', cursive; }
+
+        /* --- Стили Хаба --- */
+        #author-credit {
+            font-size: 1rem;
+        }
+        .game-button-icon {
+            display: inline-block;
+            margin-right: 12px;
+            vertical-align: middle;
+            transition: transform 0.3s;
+        }
+        .game-button:hover .game-button-icon {
+            transform: rotate(-15deg) scale(1.1);
+        }
+
+        /* --- Стили Кроссворда (Новая механика) --- */
+        #crossword-game-container {
+            align-items: center;
+        }
+        .crossword-grid {
+            position: relative; /* Важно для позиционирования ярлыков */
+            display: grid; border: 4px solid #FBBF24; box-shadow: 0 0 25px rgba(251, 191, 36, 0.7);
+            background-color: #422006; border-radius: 1rem; overflow: hidden;
+        }
+        .cell {
+            aspect-ratio: 1 / 1; border: 1px solid #92400E; position: relative;
+            background-color: #6B4622;
+        }
+        .cell.empty { background-color: transparent; border: none; }
+        .cell-letter {
+            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+            font-size: clamp(0.8rem, 3vw, 1.5rem); font-weight: bold; color: #FFFFFF;
+            opacity: 0; transform: scale(0.5);
+            transition: opacity 0.4s 0.2s, transform 0.4s 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .cell-letter.visible { opacity: 1; transform: scale(1); }
+        .word-label {
+            position: absolute;
+            background: url('https://www.transparenttextures.com/patterns/pinstripe-8.png'), linear-gradient(145deg, #c44f1a, #e08d18);
+            cursor: pointer;
+            border-radius: 6px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.4), inset 0 0 10px rgba(255,255,255,0.2);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: top left;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+        }
+        .word-label:hover {
+            transform: scale(1.05);
+            box-shadow: 4px 4px 15px rgba(0,0,0,0.5), inset 0 0 10px rgba(255,255,255,0.3);
+        }
+        .word-label.revealed {
+            transform: rotate(-30deg) scale(0) translateY(-100px);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .word-label.highlighted {
+             box-shadow: 0 0 20px 5px rgba(251, 222, 36, 0.9), inset 0 0 10px rgba(255,255,255,0.5);
+        }
+        .word-label-text {
+            color: white;
+            font-weight: bold;
+            font-family: 'Cinzel Decorative', cursive;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+            font-size: clamp(0.6rem, 1.5vw, 1rem);
+            text-align: center;
+        }
+        .cell-number {
+            position: absolute; top: 2px; left: 3px; font-size: clamp(0.4rem, 1.2vw, 0.65rem);
+            font-weight: bold; color: #FDE68A; pointer-events: none; z-index: 5;
+        }
+
+        /* --- Общие стили модальных окон и пр. --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.85);
+            display: flex; justify-content: center; align-items: center; opacity: 0; visibility: hidden;
+            transition: opacity 0.5s, visibility 0.5s; z-index: 1000; backdrop-filter: blur(5px);
+        }
+        .modal-overlay.visible { opacity: 1; visibility: visible; }
+        .modal-content {
+            background: url('https://www.transparenttextures.com/patterns/old-wall.png'), linear-gradient(135deg, #4E2A04, #2D1A0C);
+            padding: 2rem 3rem; border-radius: 1.5rem; border: 5px solid #FBBF24; box-shadow: 0 0 40px #FBBF24;
+            text-align: center; color: #FFF; transform: scale(0.5); transition: transform 0.5s;
+        }
+        .modal-overlay.visible .modal-content { transform: scale(1); }
+        #image-reward-modal .modal-content { padding: 1rem; max-width: 90vw; max-height: 90vh; }
+        #reward-image { max-height: 70vh; border-radius: 1rem; margin-bottom: 1rem; }
+        .fire-god { font-size: 6rem; animation: fire-flicker 2s infinite; text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #ff0, 0 0 30px #ff0, 0 0 40px #f90, 0 0 50px #f90; }
+        @keyframes fire-flicker { 50% { opacity: 0.8; } }
+        .clues-wrapper {
+            background: url('https://www.transparenttextures.com/patterns/old-paper.png'), #6f5d4a;
+            border: 3px solid #4a3625; box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+            border-radius: 1rem; padding: 1.5rem; height: 100%; max-height: 90vh; overflow-y: auto;
+        }
+        .clues-wrapper h2 { color: #a13d11; border-bottom-color: #a13d11; }
+        .clues-wrapper ul { color: #4e342e; }
+        .clue-solved {
+            opacity: 0.6; text-decoration: line-through; text-decoration-color: #a13d11; position: relative;
+            transition: all 0.5s; font-style: italic;
+        }
+        .clue-solved::before {
+            content: '✨'; position: absolute; left: -1.5em; top: 50%; transform: translateY(-50%);
+            animation: sparkle-appear 0.5s forwards; opacity: 0;
+        }
+        @keyframes sparkle-appear { to { transform: translateY(-50%) scale(1); opacity: 1; } }
+        @keyframes button-glow { 50% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.9), 0 0 10px rgba(251, 191, 36, 0.5); } }
+        .game-button { animation: button-glow 2.5s infinite ease-in-out; }
+
+        /* --- Стили Викторины --- */
+        #quiz-container {
+            background: url('https://www.transparenttextures.com/patterns/lined-paper-2.png'), #e8e0c9;
+            color: #3a2e28;
+            border-radius: 1rem;
+            border: 10px solid #8c6a48;
+            border-image: repeating-linear-gradient(45deg, #8c6a48, #8c6a48 10px, #c8a988 10px, #c8a988 20px) 10;
+            padding: 2rem; max-width: 800px; width: 100%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); position: relative;
+        }
+        #munchausen-drawing { position: absolute; bottom: -20px; right: -40px; width: 150px; opacity: 0.3; transform: rotate(10deg); pointer-events: none; }
+        .quiz-question { font-size: 2.25rem; text-align: center; margin-bottom: 2rem; line-height: 1.2; }
+        .quiz-options button { display: block; width: 100%; background-color: #d7c6a5; border: 2px solid #b49673; border-radius: 0.5rem; padding: 1rem; margin-bottom: 1rem; font-size: 1.25rem; text-align: left; transition: all 0.2s ease-in-out; cursor: pointer; }
+        .quiz-options button:not(.correct):not(.incorrect):hover { background-color: #c8b694; transform: translateY(-2px) scale(1.02); box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        .quiz-options button.correct { background-color: #a5d6a7; border-color: #388e3c; color: #1b5e20; transform: scale(1.03); }
+        .quiz-options button.incorrect { background-color: #ef9a9a; border-color: #c62828; color: #b71c1c; }
+        .quiz-options.answered button:not(.correct) { opacity: 0.6; }
+        #quiz-progress-bar { width: 100%; background-color: #c8b694; border-radius: 0.5rem; height: 10px; margin-top: 2rem; overflow: hidden; }
+        #quiz-progress { width: 0%; height: 100%; background-color: #6d4c41; transition: width 0.3s; }
+        .back-button { position: absolute; top: 20px; left: 20px; z-index: 50; }
+    </style>
+</head>
+<body class="p-4 lg:p-8 flex items-center justify-center min-h-screen">
+    <div id="main-menu-bg" class="background-container visible">
+        <canvas id="main-menu-bg-canvas"></canvas>
+    </div>
+    <canvas id="crossword-bg-canvas" class="background-container"></canvas>
+    <div id="quiz-bg" class="background-container"></div>
+
+    <div id="main-menu" class="relative w-full h-full flex flex-col p-8">
+        <div class="flex-grow flex flex-col justify-center items-center">
+             <div class="space-y-12">
+                <button id="start-crossword-btn" class="font-cinzel text-xl bg-amber-500 hover:bg-amber-400 text-yellow-900 font-bold py-4 px-10 rounded-full shadow-lg transform hover:scale-105 transition-all duration-300 game-button">
+                    <span class="game-button-icon">🔥</span>Кроссворд "Огненный бог Марранов"
+                </button>
+                <button id="start-quiz-btn" class="font-marck text-2xl bg-blue-800 hover:bg-blue-700 text-blue-100 font-bold py-4 px-10 rounded-full shadow-lg transform hover:scale-105 transition-all duration-300 game-button" style="animation-delay: 0.2s;">
+                     <span class="game-button-icon">📜</span>Викторина "Барон Мюнхгаузен"
+                </button>
+             </div>
+        </div>
+        <div id="author-credit" class="text-amber-200 opacity-70 self-end text-right">
+            Проект ученика 3«Ж» класса<br>МБОУ СОШ №1<br>Колесника Андрея
+        </div>
+    </div>
+
+    <!-- Контейнер для Кроссворда -->
+    <main id="crossword-game-container" class="hidden w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        <button class="back-button font-cinzel text-sm bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-full">Меню</button>
+        <div class="lg:col-span-2 w-full flex flex-col">
+             <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl md:text-5xl font-cinzel text-amber-300 tracking-wider" style="text-shadow: 0 0 15px #f90;">Кроссворд</h1>
+                <div id="timer" class="font-cinzel text-2xl md:text-4xl text-amber-200" style="text-shadow: 0 0 10px #f90;">00:00</div>
+            </div>
+            <div id="crossword-container" class="crossword-grid mx-auto w-full"></div>
+        </div>
+        <div class="lg:col-span-1 clues-wrapper">
+            <div id="clues-container">
+                <h2 class="font-cinzel text-2xl mb-4 border-b-2 pb-2">По горизонтали</h2>
+                <ul id="across-clues" class="space-y-3 text-sm"></ul>
+                <h2 class="font-cinzel text-2xl mt-6 mb-4 border-b-2 pb-2">По вертикали</h2>
+                <ul id="down-clues" class="space-y-3 text-sm"></ul>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Контейнер для Викторины -->
+    <div id="quiz-container" class="hidden">
+        <button class="back-button font-marck text-sm bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-full">Меню</button>
+        <div id="quiz-content">
+            <h2 id="quiz-question" class="font-marck quiz-question"></h2>
+            <div id="quiz-options" class="quiz-options"></div>
+            <div id="quiz-feedback" class="text-center font-bold text-xl mt-4 h-8"></div>
+            <div id="quiz-progress-bar"><div id="quiz-progress"></div></div>
+        </div>
+        <div id="quiz-end-screen" class="hidden text-center">
+            <h2 id="quiz-end-title" class="font-marck text-5xl mb-4">Викторина пройдена!</h2>
+            <p class="text-2xl mb-2">Ваш результат: <span id="quiz-score" class="font-bold"></span></p>
+            <p id="quiz-end-message" class="text-lg mb-6"></p>
+            <button id="quiz-restart-btn" class="font-marck text-2xl bg-blue-800 hover:bg-blue-700 text-blue-100 font-bold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all duration-300">Ещё раз!</button>
+        </div>
+        <img id="munchausen-drawing" src="https://placehold.co/150x200/00000000/3a2e28?text=!" alt="Рисунок Барона">
+    </div>
+
+
+    <!-- Модальные окна для Кроссворда -->
+    <div id="win-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="fire-god">🔥</div>
+            <h2 class="text-4xl font-cinzel my-4 text-amber-200">Победа!</h2>
+            <p class="text-lg">Ты разгадал все тайны Огненного бога!</p>
+            <p class="text-lg mb-6">Твоё время: <span id="final-time" class="font-bold text-amber-300"></span></p>
+            <p id="secret-code-container" class="mt-4 text-lg opacity-0" style="transition: opacity 1.5s ease-in-out;">
+                Секретный код: <span id="secret-code" class="font-bold text-amber-300 tracking-widest"></span>
+            </p>
+            <button id="restart-button" class="game-button font-cinzel text-lg bg-amber-500 hover:bg-amber-400 text-yellow-900 font-bold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all duration-300">Играть снова</button>
+        </div>
+    </div>
+    <div id="image-reward-modal" class="modal-overlay cursor-pointer">
+        <div class="modal-content">
+            <img id="reward-image" src="" alt="Награда за слово" onerror="this.onerror=null;this.src='https://placehold.co/600x400/1a0e05/FBBF24?text=Магия!';">
+            <h3 id="reward-title" class="text-2xl font-cinzel text-amber-200"></h3>
+        </div>
+    </div>
+    
+    <script>
+        window.addEventListener('load', () => {
+            
+            const mainMenu = document.getElementById('main-menu');
+            const crosswordContainer = document.getElementById('crossword-game-container');
+            const quizContainer = document.getElementById('quiz-container');
+            const startCrosswordBtn = document.getElementById('start-crossword-btn');
+            const startQuizBtn = document.getElementById('start-quiz-btn');
+            const backButtons = document.querySelectorAll('.back-button');
+
+            const mainMenuBg = document.getElementById('main-menu-bg');
+            const crosswordBg = document.getElementById('crossword-bg-canvas');
+            const quizBg = document.getElementById('quiz-bg');
+            const allBgs = [mainMenuBg, crosswordBg, quizBg];
+            let isCrosswordActive = false;
+            let isMainMenuActive = true;
+
+            function switchBackground(bgToShow) {
+                allBgs.forEach(bg => bg.classList.remove('visible'));
+                if (bgToShow) bgToShow.classList.add('visible');
+                isCrosswordActive = (bgToShow === crosswordBg);
+                isMainMenuActive = (bgToShow === mainMenuBg);
+            }
+
+            startCrosswordBtn.addEventListener('click', () => {
+                mainMenu.classList.add('hidden');
+                crosswordContainer.classList.remove('hidden');
+                switchBackground(crosswordBg);
+                initCrossword();
+            });
+            startQuizBtn.addEventListener('click', () => {
+                mainMenu.classList.add('hidden');
+                quizContainer.classList.remove('hidden');
+                switchBackground(quizBg);
+                startQuiz();
+            });
+
+            backButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    crosswordContainer.classList.add('hidden');
+                    quizContainer.classList.add('hidden');
+                    mainMenu.classList.remove('hidden');
+                    switchBackground(mainMenuBg);
+                    if (crosswordLogic.timerInterval) clearInterval(crosswordLogic.timerInterval);
+                    if (audioInitialized && Tone.Transport.state === 'started') Tone.Transport.stop();
+                });
+            });
+
+
+            // --- ЛОГИКА АНИМАЦИИ ФОНА ---
+            // Фон кроссворда
+            const ctxCrossword = crosswordBg.getContext('2d');
+            let particles = [];
+            function resizeCrosswordCanvas() { crosswordBg.width = window.innerWidth; crosswordBg.height = window.innerHeight; }
+            resizeCrosswordCanvas();
+            window.addEventListener('resize', resizeCrosswordCanvas);
+            class Particle {
+                constructor() { this.x = Math.random() * crosswordBg.width; this.y = crosswordBg.height + Math.random() * 100; this.size = Math.random() * 2 + 1; this.speedY = Math.random() * 1.5 + 0.5; this.color = `rgba(255, ${Math.floor(Math.random() * 100) + 150}, 0, ${Math.random() * 0.5 + 0.2})`; }
+                update() { this.y -= this.speedY; if (this.y < -10) { this.y = crosswordBg.height + 10; this.x = Math.random() * crosswordBg.width; } }
+                draw() { ctxCrossword.fillStyle = this.color; ctxCrossword.beginPath(); ctxCrossword.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctxCrossword.fill(); }
+            }
+            function initParticles() { for (let i = 0; i < 70; i++) particles.push(new Particle()); }
+            function animateParticles() { 
+                if (isCrosswordActive) {
+                    ctxCrossword.clearRect(0, 0, crosswordBg.width, crosswordBg.height); 
+                    particles.forEach(p => { p.update(); p.draw(); }); 
+                }
+                requestAnimationFrame(animateParticles);
+            }
+            initParticles();
+            animateParticles();
+
+            // Фон главного меню (звезды)
+            const mainMenuCanvas = document.getElementById('main-menu-bg-canvas');
+            const ctxMenu = mainMenuCanvas.getContext('2d');
+            let stars = [];
+            function resizeMenuCanvas() { mainMenuCanvas.width = window.innerWidth; mainMenuCanvas.height = window.innerHeight; }
+            resizeMenuCanvas();
+             window.addEventListener('resize', resizeMenuCanvas);
+            class Star {
+                constructor() { this.x = Math.random() * mainMenuCanvas.width; this.y = Math.random() * mainMenuCanvas.height; this.size = Math.random() * 1.5; this.speedX = (Math.random() - 0.5) * 0.1; this.speedY = (Math.random() - 0.5) * 0.1; }
+                update() { this.x += this.speedX; this.y += this.speedY; if(this.x < 0 || this.x > mainMenuCanvas.width) this.speedX *= -1; if(this.y < 0 || this.y > mainMenuCanvas.height) this.speedY *= -1; }
+                draw() { ctxMenu.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.5 + 0.5})`; ctxMenu.beginPath(); ctxMenu.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctxMenu.fill(); }
+            }
+            function initStars() { for (let i = 0; i < 150; i++) stars.push(new Star()); }
+            function animateStars() {
+                 if(isMainMenuActive) {
+                    ctxMenu.clearRect(0, 0, mainMenuCanvas.width, mainMenuCanvas.height);
+                    stars.forEach(s => { s.update(); s.draw(); });
+                }
+                 requestAnimationFrame(animateStars);
+            }
+            initStars();
+            animateStars();
+
+
+            // --- ОБЩАЯ ЛОГИКА АУДИО ---
+            let synth, membraneSynth, audioLoop, audioInitialized = false;
+            if (typeof Tone !== 'undefined') {
+                try {
+                    synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'fatsawtooth' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 }, volume: -15 }).toDestination();
+                    membraneSynth = new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 6, envelope: { attack: 0.001, decay: 0.2, sustain: 0.01, release: 0.2}, volume: -10 }).toDestination();
+                    audioLoop = new Tone.Loop(time => {
+                        membraneSynth.triggerAttackRelease('C1', '8n', time);
+                        membraneSynth.triggerAttackRelease('G1', '8n', time + Tone.Time('4n').toSeconds());
+                    }, '1m');
+                    Tone.Transport.bpm.value = 80;
+                    audioInitialized = true;
+                } catch (e) { console.error("Error initializing Tone.js components:", e); audioInitialized = false; }
+            } else { console.warn("Tone.js script not loaded. Game will run without audio."); }
+
+            function startAudio() {
+                 if (audioInitialized && Tone.context.state !== 'running') {
+                    Tone.start().then(() => { if(audioLoop) { audioLoop.start(0); Tone.Transport.start(); }});
+                }
+            }
+
+
+            // --- ЛОГИКА КРОССВОРДА (ПОЛНОСТЬЮ ПЕРЕРАБОТАНА) ---
+            const crosswordLogic = {
+                gridSpec: [
+                    {spec: [1, 1, 'a', 'Чувство, которое испытывали Мараны при виде огня до появления Урфина.', 'СТРАХ']}, {spec: [4, 1, 'a', 'Город, который снова оказался под угрозой захвата Урфином Джюсом.', 'ИЗУМРУДНЫЙ']}, {spec: [6, 1, 'a', 'Имя девочки, которая вместе с другом отправилась на помощь жителям Волшебной страны.', 'ЭННИ']}, {spec: [8, 4, 'a', 'Племя, которое стало бояться огня и поклоняться Урфину Джюсу.', 'МАРАНЫ']}, {spec: [0, 6, 'a', 'Гигантская птица, на которой летал Урфин Джюс, чтобы изображать божество.', 'ОРЁЛ']}, {spec: [10, 1, 'a', 'Звание, которое присвоил себе Урфин Джюс, чтобы управлять Маранами.', 'БОГ']}, {spec: [0, 2, 'd', 'Имя мальчика, друга Энни, который помог освободить Волшебную страну.', 'ТИМ']}, {spec: [0, 6, 'd', 'Оружие устрашения и власти Урфина Джюса над Маранами.', 'ОГОНЬ']}, {spec: [1, 5, 'd', 'Правитель Изумрудного города, который попросил помощи у ребят из "большого мира".', 'СТРАШИЛА']}, {spec: [2, 3, 'd', 'Главный злодей этой книги, который решил вернуться к власти.', 'УРФИН']}, {spec: [3, 2, 'd', 'Животные, которые служили транспортом для Энни и Тима, но были не живыми, а механическими.', 'МУЛЫ']}
+                ],
+                imageRewards: { 'СТРАХ': { img: 'https://placehold.co/600x400/2D1A0C/FBBF24?text=Страх+Маранов', title: 'Всепоглощающий Страх' }, 'ИЗУМРУДНЫЙ': { img: 'https://placehold.co/600x400/065F46/FBBF24?text=Изумрудный+Город', title: 'Величественный Изумрудный Город' }, 'ЭННИ': { img: 'https://placehold.co/600x400/7C2D12/FDE68A?text=Энни', title: 'Храбрая Энни Смит' }, 'МАРАНЫ': { img: 'https://placehold.co/600x400/422006/FDE68A?text=Мараны', title: 'Подземные Прыгуны' }, 'ОРЁЛ': { img: 'https://placehold.co/600x400/92400E/FFFFFF?text=Орёл+Карфакс', title: 'Могучий Орёл Карфакс' }, 'БОГ': { img: 'https://placehold.co/600x400/F97316/FFFFFF?text=Огненный+Бог', title: 'Огненный Бог!' }, 'ТИМ': { img: 'https://placehold.co/600x400/7C2D12/FDE68A?text=Тим', title: 'Находчивый Тим О\'Келли' }, 'ОГОНЬ': { img: 'https://placehold.co/600x400/DC2626/FFFF00?text=Огонь!', title: 'Магический Огонь' }, 'СТРАШИЛА': { img: 'https://placehold.co/600x400/15803D/FDE68A?text=Страшила', title: 'Мудрый Страшила' }, 'УРФИН': { img: 'https://placehold.co/600x400/581C87/FDE68A?text=Урфин+Джюс', title: 'Коварный Урфин Джюс' }, 'МУЛЫ': { img: 'https://placehold.co/600x400/44403C/E5E7EB?text=Механические+мулы', title: 'Неутомимые Механические Мулы' } },
+                COLS: 12, ROWS: 11, letterSpans: [], revealedCount: 0,
+                elements: {
+                    gridContainer: document.getElementById('crossword-container'),
+                    acrossClues: document.getElementById('across-clues'),
+                    downClues: document.getElementById('down-clues'),
+                    winModal: document.getElementById('win-modal'),
+                    restartButton: document.getElementById('restart-button'),
+                    timer: document.getElementById('timer'),
+                    finalTime: document.getElementById('final-time'),
+                    imgModal: document.getElementById('image-reward-modal'),
+                    rewardImg: document.getElementById('reward-image'),
+                    rewardTitle: document.getElementById('reward-title'),
+                    secretCodeContainer: document.getElementById('secret-code-container'),
+                    secretCode: document.getElementById('secret-code')
+                },
+                timerInterval: null, seconds: 0,
+            };
+            
+            function initCrossword() {
+                const logic = crosswordLogic;
+                const els = logic.elements;
+                startAudio();
+                els.gridContainer.innerHTML = '';
+                els.acrossClues.innerHTML = '';
+                els.downClues.innerHTML = '';
+                logic.letterSpans = [];
+                logic.revealedCount = 0;
+                logic.gridSpec.forEach(s => s.revealed = false);
+                els.secretCodeContainer.style.opacity = '0';
+                startTimer();
+
+                const grid = Array(logic.ROWS).fill(null).map(() => Array(logic.COLS).fill(false));
+                logic.gridSpec.forEach(item => {
+                    const [row, col, dir, , answer] = item.spec;
+                    for (let i = 0; i < answer.length; i++) {
+                        let r = row, c = col;
+                        if (dir === 'a') c += i; else r += i;
+                        grid[r][c] = true;
+                    }
+                });
+
+                els.gridContainer.style.gridTemplateColumns = `repeat(${logic.COLS}, 1fr)`;
+                for (let r = 0; r < logic.ROWS; r++) {
+                    logic.letterSpans[r] = [];
+                    for (let c = 0; c < logic.COLS; c++) {
+                        const cellDiv = document.createElement('div');
+                        if (grid[r][c]) {
+                            cellDiv.className = 'cell relative';
+                            const letterSpan = document.createElement('span');
+                            letterSpan.className = 'cell-letter';
+                            cellDiv.appendChild(letterSpan);
+                            logic.letterSpans[r][c] = letterSpan;
+                        } else {
+                            cellDiv.className = 'cell empty';
+                            logic.letterSpans[r][c] = null;
+                        }
+                        els.gridContainer.appendChild(cellDiv);
+                    }
+                }
+
+                setTimeout(() => {
+                    let questionNumber = 1;
+                    const numberMap = new Map();
+                    logic.gridSpec.forEach((item, index) => {
+                        const [row, col, dir, clue, answer] = item.spec;
+                        let num = numberMap.get(`${row},${col}`);
+                        if (!num) {
+                            num = questionNumber++;
+                            numberMap.set(`${row},${col}`, num);
+                            const firstCell = els.gridContainer.children[row * logic.COLS + col];
+                            if (firstCell) {
+                                const numberSpan = document.createElement('span');
+                                numberSpan.className = 'cell-number';
+                                numberSpan.textContent = num;
+                                firstCell.appendChild(numberSpan);
+                            }
+                        }
+                        const clueLi = document.createElement('li');
+                        clueLi.innerHTML = `<b>${num}.</b> ${clue}`;
+                        clueLi.className = "transition-all duration-300 cursor-pointer p-1 rounded-md";
+                        clueLi.addEventListener('click', () => highlightWord(item));
+                        if (dir === 'a') els.acrossClues.appendChild(clueLi);
+                        else els.downClues.appendChild(clueLi);
+                        item.clueElement = clueLi;
+
+                        const firstCell = els.gridContainer.children[row * logic.COLS + col];
+                        const label = document.createElement('div');
+                        label.className = 'word-label';
+                        label.style.top = `${firstCell.offsetTop}px`;
+                        label.style.left = `${firstCell.offsetLeft}px`;
+                        
+                        const labelText = document.createElement('span');
+                        labelText.className = 'word-label-text';
+                        labelText.textContent = `${num} (${answer.length} букв)`;
+                        label.appendChild(labelText);
+
+                        if (dir === 'a') {
+                            label.style.width = `${firstCell.offsetWidth * answer.length}px`;
+                            label.style.height = `${firstCell.offsetHeight}px`;
+                        } else {
+                            label.style.width = `${firstCell.offsetWidth}px`;
+                            label.style.height = `${firstCell.offsetHeight * answer.length}px`;
+                        }
+                        label.addEventListener('click', () => revealWord(item));
+                        els.gridContainer.appendChild(label);
+                        item.labelElement = label;
+                    });
+                }, 10);
+            }
+
+            function startTimer() {
+                clearInterval(crosswordLogic.timerInterval);
+                crosswordLogic.seconds = 0;
+                crosswordLogic.timerInterval = setInterval(() => {
+                    crosswordLogic.seconds++;
+                    const mins = Math.floor(crosswordLogic.seconds / 60).toString().padStart(2, '0');
+                    const secs = (crosswordLogic.seconds % 60).toString().padStart(2, '0');
+                    crosswordLogic.elements.timer.textContent = `${mins}:${secs}`;
+                }, 1000);
+            }
+
+            function highlightWord(item) {
+                if (item.revealed) return;
+                document.querySelectorAll('.word-label.highlighted').forEach(el => el.classList.remove('highlighted'));
+                item.labelElement.classList.add('highlighted');
+            }
+            
+            function revealWord(item) {
+                if (item.revealed) return;
+                item.revealed = true;
+                crosswordLogic.revealedCount++;
+                const [row, col, dir, , answer] = item.spec;
+                if (audioInitialized) synth.triggerAttackRelease('C4', '8n');
+                item.labelElement.classList.add('revealed', 'highlighted'); // Keep highlight during animation
+                item.clueElement.classList.add('clue-solved');
+                setTimeout(() => {
+                    for (let i = 0; i < answer.length; i++) {
+                        let r = row, c = col;
+                        if (dir === 'a') c += i; else r += i;
+                        if (crosswordLogic.letterSpans[r] && crosswordLogic.letterSpans[r][c]) {
+                            crosswordLogic.letterSpans[r][c].textContent = answer[i];
+                            crosswordLogic.letterSpans[r][c].classList.add('visible');
+                        }
+                    }
+                    showImageReward(answer);
+                    if (crosswordLogic.revealedCount === crosswordLogic.gridSpec.length) {
+                        winGame();
+                    }
+                }, 500);
+            }
+
+            function showImageReward(answer) {
+                 const reward = crosswordLogic.imageRewards[answer];
+                 if(reward) {
+                     crosswordLogic.elements.rewardImg.src = reward.img;
+                     crosswordLogic.elements.rewardTitle.textContent = reward.title;
+                     crosswordLogic.elements.imgModal.classList.add('visible');
+                     crosswordLogic.elements.imgModal.onclick = () => crosswordLogic.elements.imgModal.classList.remove('visible');
+                 }
+            }
+            
+            function winGame() {
+                const els = crosswordLogic.elements;
+                clearInterval(crosswordLogic.timerInterval);
+                els.finalTime.textContent = els.timer.textContent;
+                els.secretCode.textContent = 'СЕМЬ КОРОЛЕЙ';
+                setTimeout(() => {
+                    els.winModal.classList.add('visible');
+                    els.secretCodeContainer.style.opacity = '1';
+                }, 1000);
+                 els.restartButton.onclick = () => { els.winModal.classList.remove('visible'); initCrossword(); };
+            }
+
+            // --- ЛОГИКА ВИКТОРИНЫ ---
+            const quizData = [
+                { q: "Как барон Мюнхгаузен вытащил себя из болота?", a: ["Позвал на помощь лесоруба", "Ухватился за пролетавшую утку", "Дёрнул себя за косичку парика", "Превратился в лягушку"], c: 2 },
+                { q: "На чём барон совершил свой знаменитый полёт на вражескую крепость?", a: ["На ковре-самолёте", "На пушечном ядре", "На гигантском орле", "На воздушном шаре"], c: 1 },
+                { q: "Что выросло на голове у оленя, в которого барон выстрелил вишнёвой косточкой?", a: ["Рога из карамели", "Гнездо с золотыми яйцами", "Вишнёвое дерево", "Фонтан из лимонада"], c: 2 },
+                { q: "Что случилось с конём барона, когда он привязал его к колышку во время снежной бури?", a: ["Конь замёрз", "Остался висеть на кресте колокольни", "Волки съели его заднюю половину", "Научился говорить"], c: 1 },
+                { q: "Какой музыкальный инструмент оттаял у камина и сам заиграл мелодии?", a: ["Волшебная флейта", "Гусли-самогуды", "Почтовый рожок", "Барабан"], c: 2 },
+                { q: "Куда барон Мюнхгаузен залез по бобовому стеблю?", a: ["В страну великанов", "На Луну", "В замок Спящей красавицы", "На Олимп к богам"], c: 1 },
+                { q: "Что произошло с шубой барона, когда на неё напал бешеный пёс?", a: ["Она превратилась в золото", "Она тоже взбесилась", "Она стала невидимой", "Она улетела на юг"], c: 1 },
+                { q: "Как барон поймал много уток с помощью кусочка сала?", a: ["Утки прилипли к сапогам", "Нанизал их на верёвку", "Сделал из сала свистульку", "Утки уснули"], c: 1 }
+            ];
+            const correctFeedback = ["Браво!", "Именно так!", "Вы — знаток!", "В яблочко!", "Невероятно, но факт!"];
+            const incorrectFeedback = ["Хм, история была немного другой...", "Барон бы удивился!", "Почти, но нет.", "Кажется, это из другой сказки."];
+            
+            let currentQuestionIndex = 0;
+            let score = 0;
+            const quizEls = {
+                content: document.getElementById('quiz-content'),
+                question: document.getElementById('quiz-question'),
+                options: document.getElementById('quiz-options'),
+                feedback: document.getElementById('quiz-feedback'),
+                progressBar: document.getElementById('quiz-progress'),
+                endScreen: document.getElementById('quiz-end-screen'),
+                endTitle: document.getElementById('quiz-end-title'),
+                endMessage: document.getElementById('quiz-end-message'),
+                finalScore: document.getElementById('quiz-score'),
+                restartBtn: document.getElementById('quiz-restart-btn'),
+            };
+
+            quizEls.restartBtn.addEventListener('click', startQuiz);
+
+            function startQuiz() {
+                currentQuestionIndex = 0;
+                score = 0;
+                quizEls.endScreen.classList.add('hidden');
+                quizEls.content.classList.remove('hidden');
+                showQuestion();
+            }
+
+            function showQuestion() {
+                quizEls.feedback.textContent = '';
+                const currentQuestion = quizData[currentQuestionIndex];
+                quizEls.question.textContent = currentQuestion.q;
+                quizEls.options.innerHTML = '';
+                quizEls.options.classList.remove('answered');
+                currentQuestion.a.forEach((answer, index) => {
+                    const button = document.createElement('button');
+                    button.textContent = answer;
+                    button.dataset.index = index;
+                    button.addEventListener('click', selectAnswer);
+                    quizEls.options.appendChild(button);
+                });
+                const progress = ((currentQuestionIndex) / quizData.length) * 100;
+                quizEls.progressBar.style.width = `${progress}%`;
+            }
+
+            function selectAnswer(e) {
+                const selectedButton = e.target;
+                const selectedIndex = parseInt(selectedButton.dataset.index);
+                const correctIndex = quizData[currentQuestionIndex].c;
+                quizEls.options.querySelectorAll('button').forEach(btn => btn.disabled = true);
+                quizEls.options.classList.add('answered');
+
+                if (selectedIndex === correctIndex) {
+                    score++;
+                    selectedButton.classList.add('correct');
+                    quizEls.feedback.textContent = correctFeedback[Math.floor(Math.random() * correctFeedback.length)];
+                    if (audioInitialized) synth.triggerAttackRelease("C5", "8n", Tone.now(), 0.8);
+                } else {
+                    selectedButton.classList.add('incorrect');
+                    quizEls.options.querySelector(`button[data-index="${correctIndex}"]`).classList.add('correct');
+                    quizEls.feedback.textContent = incorrectFeedback[Math.floor(Math.random() * incorrectFeedback.length)];
+                    if (audioInitialized) membraneSynth.triggerAttackRelease("A2", "8n");
+                }
+                
+                currentQuestionIndex++;
+                setTimeout(() => {
+                    if (currentQuestionIndex < quizData.length) showQuestion(); else endQuiz();
+                }, 2000);
+            }
+
+            function endQuiz() {
+                quizEls.progressBar.style.width = '100%';
+                quizEls.content.classList.add('hidden');
+                quizEls.endScreen.classList.remove('hidden');
+                quizEls.finalScore.textContent = `${score} из ${quizData.length}`;
+                if (score === quizData.length) {
+                    quizEls.endTitle.textContent = "Магистр Мюнхгаузенологии!";
+                    quizEls.endMessage.textContent = "Вашим знаниям позавидовал бы и сам барон!";
+                } else if (score >= quizData.length / 2) {
+                    quizEls.endTitle.textContent = "Ученик Барона!";
+                    quizEls.endMessage.textContent = "Вы знаете толк в правдивых историях!";
+                } else {
+                    quizEls.endTitle.textContent = "Начинающий Фантазёр!";
+                    quizEls.endMessage.textContent = "Перечитайте рассказы, там ещё много интересного!";
+                }
+            }
+
+        });
+    </script>
+</body>
+</html>
